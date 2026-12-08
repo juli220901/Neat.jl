@@ -1,5 +1,8 @@
 # Neat.jl
 
+[![Docs](https://img.shields.io/badge/docs-dev-blue.svg)](https://juli220901.github.io/Neat.jl/dev/)
+[![CI](https://github.com/juli220901/Neat.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/juli220901/Neat.jl/actions/workflows/CI.yml)
+
 A Julia implementation of **NEAT** (NeuroEvolution of Augmenting Topologies, [Stanley & Miikkulainen, 2002](https://nn.cs.utexas.edu/downloads/papers/stanley.ec02.pdf)). NEAT evolves the *structure* and the *weights* of neural networks together. It starts from minimal networks and adds connections and hidden nodes only where they improve fitness.
 
 <p align="center">
@@ -40,7 +43,7 @@ plot_fitness_history(history)       # fitness_history.png
 visualize_genome(best)              # genome.png
 ```
 
-`train` accepts every hyperparameter as a keyword, e.g. `ds_name="PARITY3_DATA", input_size=3` for 3-bit parity or `target_fitness=-0.05` to stop early. The [Getting Started guide](docs/src/getting_started.md) walks through the API, and the [Overview](docs/src/overview.md) explains how one generation works.
+`train` accepts every hyperparameter as a keyword, e.g. `ds_name="PARITY3_DATA", input_size=3` for 3-bit parity or `target_fitness=-0.05` to stop early. The [documentation](https://juli220901.github.io/Neat.jl/dev/) has a [Getting Started guide](https://juli220901.github.io/Neat.jl/dev/getting_started/) that walks through the API, an [Overview](https://juli220901.github.io/Neat.jl/dev/overview/) of how one generation works, and the full [API reference](https://juli220901.github.io/Neat.jl/dev/api/).
 
 ## Results on XOR
 
