@@ -1,107 +1,78 @@
-# Getting Started with Neat.jl
-
-Welcome to **Neat.jl** – a Julia implementation of the NEAT (NeuroEvolution of Augmenting Topologies) algorithm.
-
-This guide will walk you through setting up and running your first experiment using Neat.jl.
-
----
-
-## Requirements
-
-- Julia 1.8 or newer (recommended: Julia 1.11+)
-- Git (for cloning the repo)
-- VS Code or any Julia-compatible editor (optional)
-
----
+# Getting Started
 
 ## Installation
 
-## 1. Clone the repository
+Neat.jl requires Julia 1.11 or newer. It is not registered, so install it from GitHub:
 
-Clone the repository and activate the environment.
+```julia
+using Pkg
+Pkg.add(url="https://github.com/juli220901/Neat.jl")
+```
+
+To work on the code instead:
 
 ```bash
-git clone https://github.com/your-username/Neat.jl.git
+git clone https://github.com/juli220901/Neat.jl.git
 cd Neat.jl
+julia --project -e 'using Pkg; Pkg.instantiate(); Pkg.test()'
 ```
 
-## 2. Basic Working Example
-
-Creating, evaluating, mutating, and evolving genomes.
-
-### 2.1. Create a minimal genome
-
-Creating a genome with 2 input and 1 output node.
+## Evolve a network for XOR
 
 ```julia
-using Neat
+using Neat, Random
 
-genome = create_genome(2, 1)
-println("Created genome with ID: ", genome.id)
-println("Number of nodes: ", length(genome.nodes))
-println("Number of connections: ", length(genome.connections))
-```
+Random.seed!(16)
+population, history = train(pop_size=150, n_generations=100)
 
-### 2.2. Evaluate fitness
-
-Evaluate the genome on a simple XOR task using evaluate_fitness.
-
-```julia
-fitness_before = evaluate_fitness(genome)
-genome.fitness = fitness_before
-println("Fitness before mutation: ", round(fitness_before, digits=4))
-```
-
-### 2.3. Mutate the genome
-
-Apply random structural and weight mutations to the genome.
-
-```julia
-mutate(genome)
-
-println("After mutation:")
-println("Number of nodes: ", length(genome.nodes))
-println("Number of connections: ", length(genome.connections))
-```
-
-### 2.4. Re-evaluate fitness after mutation
-
-Re-evaluate the modified genome to observe fitness change.
-
-```julia
-fitness_after = evaluate_fitness(genome)
-genome.fitness = fitness_after
-println("Fitness after mutation: ", round(fitness_after, digits=4))
-```
-
-### 2.5. Simulate simple evolution
-
-Create a small population, evaluates fitness, and mutates over generations.
-
-```julia
-population = [create_genome(2, 1) for _ in 1:10]
-
-for generation in 1:10
-    println("\nGeneration $generation")
-    # Evaluate fitness
-    for g in population
-        g.fitness = evaluate_fitness(g)
-    end
-
-    # Print best fitness this generation
-    fitnesses = [g.fitness for g in population]
-    println("Best fitness: ", round(maximum(fitnesses), digits=4))
-
-    # Mutate all genomes for next generation
-    for g in population
-        mutate(g)
-    end
+best = argmax(g -> g.fitness, population)
+for x in ([0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [1.0, 1.0])
+    println(x, " => ", round(forward_pass(best, x)[3]; digits=2))  # node 3 is the output
 end
 ```
 
-## 3. NEAT Features Supported
+```
+[0.0, 0.0] => 0.09
+[0.0, 1.0] => 0.92
+[1.0, 0.0] => 0.89
+[1.0, 1.0] => 0.14
+```
 
-- Species tracking and reproduction using speciation.jl
-- Mutation operators for weights, nodes, and connections
-- Crossover-based reproduction instead of mutation-only
-- Training over multiple generations with evolve_generation() or train()
+`train` prints the best fitness of every generation (`verbose=false` turns that off). It returns the final population and the best fitness per generation. A few useful keywords:
+
+- `target_fitness = -0.05`: stop as soon as the best genome is this good.
+- `ds_name = "PARITY3_DATA"`: the 3-bit parity problem instead of XOR. Use it together with `input_size = 3`.
+- `save_plots = true`: also write `fitness_history.png` and `best_genome.png`.
+
+## Plot the results
+
+```julia
+plot_fitness_history(history; filename="fitness_history.png")
+visualize_genome(best; filename="best_genome.png")
+```
+
+![Best fitness per generation](assets/fitness_history.png)
+
+![The evolved network](assets/best_genome.png)
+
+## Use the building blocks directly
+
+```julia
+genome = create_genome(2, 1)   # 2 inputs, 1 output, fully connected
+genome.fitness = evaluate_fitness(genome)
+
+child = crossover(genome, create_genome(2, 1))
+mutate(child)                  # may change weights, add a connection or a hidden node
+```
+
+## Configuration
+
+Every keyword of `train` defaults to the active configuration. To change the defaults permanently, write them to a file and edit it:
+
+```julia
+write_default_config()   # creates neat_config.toml in the working directory
+# ... edit the file ...
+reload_config!()         # picks up the changes
+```
+
+A `neat_config.toml` only needs the values you want to change. Everything else keeps its default.

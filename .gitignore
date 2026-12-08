@@ -10,3 +10,6 @@ fitness.png
 population_structure.png
 fitness_history.png
 .DS_Store
+best_genome.png
+genome.png
+!docs/src/assets/*.png

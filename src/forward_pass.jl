@@ -23,6 +23,9 @@ function forward_pass(genome::Genome, input::Vector{Float64})::Dict{Int, Float64
 
     # Identify and sort input nodes to align with provided input vector
     input_nodes = sort([n.id for n in values(genome.nodes) if n.nodetype == :input])
+    length(input) == length(input_nodes) || throw(
+        ArgumentError("genome has $(length(input_nodes)) inputs, got a vector of length $(length(input))"),
+    )
 
     # Prepare activation storage
     activations = Dict{Int, Float64}()

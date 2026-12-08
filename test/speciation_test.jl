@@ -1,6 +1,6 @@
 using Test
 using Neat
-using Neat: Genome, select_elites, select_parents
+using Neat: Genome, select_elites
 
 struct MockGenome
     adjusted_fitness::Float64
@@ -32,17 +32,18 @@ end
 
     @testset "adjust_fitness!" begin
         pop = [create_genome(2, 1) for _ in 1:3]
-        for g in pop
-            g.fitness = -1.0
-        end
+        pop[1].fitness = -1.0
+        pop[2].fitness = -0.5
+        pop[3].fitness = -0.2
 
         species_list = [[pop[1], pop[2]], [pop[3]]]
         adjust_fitness!(species_list)
 
-        @test pop[1].adjusted_fitness ≈ -0.5
-        @test pop[2].adjusted_fitness ≈ -0.5
-        @test pop[3].adjusted_fitness ≈ -1.0
-
+        # Shifted so the worst genome sits at 0, then divided by species size
+        @test pop[1].adjusted_fitness ≈ 0.0
+        @test pop[2].adjusted_fitness ≈ 0.25
+        @test pop[3].adjusted_fitness ≈ 0.8
+        @test all(g.adjusted_fitness >= 0 for g in pop)
     end
 
     @testset "compute_offspring_counts" begin
@@ -60,6 +61,31 @@ end
         @test length(counts) == 2
         @test sum(counts) == 10
         @test counts[2] > counts[1]  # more fit species gets more offspring
+    end
+
+    @testset "compute_offspring_counts with negative fitness" begin
+        # Fitness is a negative error: the species closer to 0 is the better one
+        good = [create_genome(2, 1) for _ in 1:5]
+        bad = [create_genome(2, 1) for _ in 1:5]
+        foreach(g -> g.fitness = -0.1, good)
+        foreach(g -> g.fitness = -0.9, bad)
+
+        species_list = [bad, good]
+        adjust_fitness!(species_list)
+        counts = compute_offspring_counts(species_list, 20)
+
+        @test sum(counts) == 20
+        @test all(>=(0), counts)
+        @test counts[2] > counts[1]
+    end
+
+    @testset "compute_offspring_counts with equal fitness" begin
+        species_list = [[create_genome(2, 1)] for _ in 1:3]
+        foreach(s -> s[1].fitness = -0.5, species_list)
+        adjust_fitness!(species_list)
+        counts = compute_offspring_counts(species_list, 10)
+        @test sum(counts) == 10
+        @test maximum(counts) - minimum(counts) <= 1
     end
 
     @testset "select_elites tests" begin

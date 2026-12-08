@@ -23,7 +23,11 @@ Disabled genes may remain disabled in the child.
 # Returns
 - `Genome`: A new child genome composed from both parents' genes.
 """
-function crossover(parent1::Genome, parent2::Genome,disable_chance::Float64=get_config()["crossover"]["disable_chance"])
+function crossover(
+    parent1::Genome,
+    parent2::Genome,
+    disable_chance::Float64=get_config()["crossover"]["disable_chance"],
+)
     # Ensure parent1 is the fitter (or equal fitness: keep order)
     if parent2.fitness > parent1.fitness
         parent1, parent2 = parent2, parent1
@@ -78,19 +82,27 @@ function crossover(parent1::Genome, parent2::Genome,disable_chance::Float64=get_
         end
     end
 
-    # Merge node dictionaries (union of all nodes used in both parents)
+    # Keep all input/output nodes plus every node an inherited connection refers to
     all_nodes = merge(parent1.nodes, parent2.nodes)
-
+    used = Set{Int}()
+    for conn in values(child_connections)
+        push!(used, conn.in_node, conn.out_node)
+    end
     for (nid, node) in all_nodes
-        child_nodes[nid] = Node(nid, node.nodetype)
+        if node.nodetype != :hidden || nid in used
+            child_nodes[nid] = node
+        end
     end
 
+    child = Genome(next_genome_id(), child_nodes, child_connections, 0.0, 0.0)
+
+    # Re-enabling genes can close a cycle; fall back to a copy of the fitter parent.
+    # (A copy, not the parent itself: the child is mutated in place afterwards.)
     try
-        genome_try = Genome(next_genome_id(), child_nodes, child_connections, 0.0, 0.0)
-        _, _ = ForwardPass.topological_sort(genome_try)
-        return genome_try
-    catch ex
-        return parent1
+        ForwardPass.topological_sort(child)
+        return child
+    catch
+        return Genome(next_genome_id(), copy(parent1.nodes), copy(parent1.connections), 0.0, 0.0)
     end
 end
 

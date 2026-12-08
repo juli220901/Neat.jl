@@ -1,5 +1,6 @@
 using Test
 using Neat.Visualize: plot_fitness_history, visualize_genome
+using Neat
 using Neat.Types: Genome, Node, Connection
 
 @testset "Visualize.plot_fitness_history tests" begin
@@ -23,20 +24,25 @@ using Neat.Types: Genome, Node, Connection
     rm(sample_file; force=true)
 end
 
-"""@testset "Visualize.visualize_genome tests" begin
-    # Setup a simple genome with one enabled and one disabled connection
-    nodes = Dict(
-        1 => Node(1, :input),
-        2 => Node(2, :output)
-    )
+@testset "Visualize.visualize_genome tests" begin
+    nodes = Dict(1 => Node(1, :input), 2 => Node(2, :input), 3 => Node(3, :output), 4 => Node(4, :hidden))
     connections = Dict(
-        (1, 2) => Connection(1, 2, 0.5, true),   # enabled connection
-        (2, 1) => Connection(2, 1, -0.5, false)  # disabled connection
+        (1, 4) => Connection(1, 4, 0.8, true, 1),
+        (4, 3) => Connection(4, 3, -1.2, true, 2),
+        (2, 3) => Connection(2, 3, 0.4, true, 3),
+        (1, 3) => Connection(1, 3, 0.5, false, 4),  # disabled
     )
-    genome = Genome(nodes, connections)
-    gen_file = "best_genome.png"
-    # Generate visualization
-    visualize_genome(genome; filename=gen_file, width=100, height=100)
-    @test isfile(gen_file)
-    rm(gen_file; force=true)
-end"""
+    genome = Genome(1, nodes, connections, 0.0, 0.0)
+
+    layers = Neat.Visualize.node_layers(genome)
+    @test layers[1] == 0 && layers[2] == 0
+    @test layers[4] == 1
+    @test layers[3] == 2
+
+    for show_disabled in (false, true)
+        file = "test_genome.png"
+        visualize_genome(genome; filename=file, show_disabled=show_disabled)
+        @test isfile(file)
+        rm(file; force=true)
+    end
+end

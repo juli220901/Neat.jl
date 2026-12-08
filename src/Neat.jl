@@ -45,7 +45,10 @@ export Genome,
     select_elites,
     next_genome_id,
     get_config,
+    reload_config!,
+    write_default_config,
     train,
-    plot_fitness_history
+    plot_fitness_history,
+    visualize_genome
 
 end # module

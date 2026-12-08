@@ -2,92 +2,89 @@ module NeatConfig
 
 using TOML
 
-"""
-NeatConfig module manages NEAT algorithm parameters via an external TOML configuration file.
-Provides loading of defaults, parsing, and saving of configuration settings.
+export get_config, reload_config!, write_default_config
 
-Sets up AUTOMATICALLY:
-creates a neat_config.toml which is editable and used for training => necessary for package use. 
-Values in here are standard (dummy) values that are tested for XOR.
 """
+NeatConfig manages the NEAT hyperparameters.
 
-# Default configuration for NEAT algorithm parameters
+The built-in defaults (tuned for XOR) are used unless a `neat_config.toml` exists in the
+current working directory; values found there override the defaults section by section.
+The configuration is read once and cached; call [`reload_config!`](@ref) after editing the file.
 """
-DEFAULT_CONFIG :: Dict{String,Any}
+const CONFIG_FILENAME = "neat_config.toml"
 
-A Dict specifying default settings for population, mutation, crossover, and speciation.
 """
-const DEFAULT_CONFIG = Dict(
-    "train_param" => Dict(
-        "pop_size"            => 300,
-        "n_generations"       => 200,
-        "input_size"          => 2,
-        "output_size"         => 1,
+    DEFAULT_CONFIG :: Dict{String,Any}
+
+Default settings for training, mutation, crossover, speciation and the training data set.
+"""
+const DEFAULT_CONFIG = Dict{String,Any}(
+    "train_param" => Dict{String,Any}(
+        "pop_size" => 300,
+        "n_generations" => 200,
+        "input_size" => 2,
+        "output_size" => 1,
         "speciation_threshold" => 4.0,
-        "elite_frac"          => 0.1
+        "elite_frac" => 0.1,
     ),
-    "mutation" => Dict(
-        "node_add_prob"         => 0.03,
-        "add_connection_prob"   => 0.3,
-        "sigma"                 => 0.06,
-        "perturb_chance"        => 0.96,
-        "max_attempts"          => 50
+    "mutation" => Dict{String,Any}(
+        "node_add_prob" => 0.03,
+        "add_connection_prob" => 0.3,
+        "sigma" => 0.06,
+        "perturb_chance" => 0.96,
+        "max_attempts" => 50,
     ),
-    "crossover" => Dict(
-        "dummy"           => true,
-        "disable_chance" => 0.75, 
-    ),
-    "speciation"  => Dict(
-        "c1"      => 0.5,
-        "c2"      => 0.5,
-        "c3"      => 3.0
-    ),
-    "data" => Dict(
-        "training_data"         => "XOR_DATA" # or PARITY3_DATA # still dummy
-    )
+    "crossover" => Dict{String,Any}("disable_chance" => 0.75),
+    "speciation" => Dict{String,Any}("c1" => 0.5, "c2" => 0.5, "c3" => 3.0),
+    "data" => Dict{String,Any}("training_data" => "XOR_DATA"),
 )
 
-"""
-_default_toml_path() -> String
+const _config = Ref{Union{Nothing,Dict{String,Any}}}(nothing)
 
-Return the file path for the TOML configuration file (`neat_config.toml`) in the current working directory.
-"""
-function _default_toml_path()
-    return joinpath(pwd(), "neat_config.toml")
-end
+_default_toml_path() = joinpath(pwd(), CONFIG_FILENAME)
+
+# A TOML value like `4` should still work where the default is a Float64 (`4.0`).
+_coerce(default, value) = default isa AbstractFloat && value isa Integer ? Float64(value) : value
 
 """
-load_config() -> Dict{String,Any}
+    get_config() -> Dict{String,Any}
 
-Load the configuration from `neat_config.toml`. If the file does not exist,
-write the DEFAULT_CONFIG to that file first, then parse and return it.
-If the file exists, log that the existing configuration is being used.
+Return the active configuration. It is loaded on first use and cached afterwards.
 """
-function load_config()
-    toml_path = _default_toml_path()
-    if !isfile(toml_path)
-        # Write default configuration to file
-        open(toml_path, "w") do io
-            TOML.print(io, DEFAULT_CONFIG)
-        end
-        @info "NeatConfig: Default configuration written to $(toml_path)"
-    else
-        #print("Setting up parameters from neat_config.toml")
-    end
-    return TOML.parsefile(toml_path)
-end
-
-# initially create config file
-function __init__()
-     load_config()
-end
-
-# get config 
 function get_config()
-    return load_config()
+    cfg = _config[]
+    return cfg === nothing ? reload_config!() : cfg
 end
 
-# Export public API
-export get_config
+"""
+    reload_config!(path = joinpath(pwd(), "neat_config.toml")) -> Dict{String,Any}
+
+Rebuild the configuration from the defaults and, if `path` exists, the values in that TOML file.
+"""
+function reload_config!(path::AbstractString=_default_toml_path())
+    cfg = deepcopy(DEFAULT_CONFIG)
+    if isfile(path)
+        for (section, values) in TOML.parsefile(path)
+            target = get!(cfg, section, Dict{String,Any}())
+            for (key, value) in values
+                target[key] = _coerce(get(target, key, nothing), value)
+            end
+        end
+        @info "NeatConfig: using settings from $(path)"
+    end
+    return _config[] = cfg
+end
+
+"""
+    write_default_config(path = joinpath(pwd(), "neat_config.toml"))
+
+Write the default configuration to `path` as a starting point for your own settings.
+"""
+function write_default_config(path::AbstractString=_default_toml_path())
+    open(path, "w") do io
+        TOML.print(io, DEFAULT_CONFIG; sorted=true)
+    end
+    return path
+end
 
 end # module NeatConfig

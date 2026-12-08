@@ -145,22 +145,29 @@ end
 
 Applies fitness sharing to scale each genome’s fitness relative to its species size.
 
-Modifies each genome's fitness value in-place by applying NEAT-style fitness sharing:
-- Divides each genome's fitness by the number of members in its species.
+Fitness sharing as in NEAT: each genome's fitness is divided by the size of its species,
+so that large species cannot take over the population.
+
+Sharing only works for non-negative values (dividing a negative fitness by a large species
+size would *raise* it). The fitness used here is a negative error, so it is first shifted
+so that the worst genome of the population sits at zero.
 
 # Arguments
 - `species_list` : A vector of species (each a vector of genomes).
 
 # Side Effects
-- Sets each genome’s `adjusted_fitness` to `fitness / species_size`.
+- Sets each genome’s `adjusted_fitness` to `(fitness - worst_fitness) / species_size`.
 """
 function adjust_fitness!(species_list::Vector{Vector{Genome}})
+    all(isempty, species_list) && return nothing
+    worst = minimum(g.fitness for species in species_list for g in species)
     for species in species_list
         s_size = length(species)
         for genome in species
-            genome.adjusted_fitness = genome.fitness / s_size
+            genome.adjusted_fitness = (genome.fitness - worst) / s_size
         end
     end
+    return nothing
 end
 
 """
@@ -176,21 +183,20 @@ Allocate the total number of offspring among species proportionally to their tot
 - A vector of integers indicating the offspring count for each species (in the same order).
 """
 function compute_offspring_counts(species_list::Vector{Vector{Genome}}, population_size::Int=300)
-    species_fitness_totals = [sum(g.adjusted_fitness for g in s) for s in species_list]
-    total_adjusted = sum(species_fitness_totals)
+    n = length(species_list)
+    n == 0 && return Int[]
 
-    if total_adjusted == 0
-        return fill(div(population_size, length(species_list)), length(species_list))
-    end
+    species_totals = [max(0.0, sum(g.adjusted_fitness for g in s; init=0.0)) for s in species_list]
+    total = sum(species_totals)
 
-    counts = [ round(Int, (fit / total_adjusted) * population_size)
-               for fit in species_fitness_totals ]
+    # Equal shares if no species is better than another
+    shares = total > 0 ? species_totals ./ total .* population_size : fill(population_size / n, n)
 
-    # Correct rounding errors
-    diff = population_size - sum(counts)
-    for i in 1:abs(diff)
-        idx = mod1(i, length(counts))
-        counts[idx] += sign(diff)
+    # Largest-remainder rounding: counts are never negative and always sum to population_size
+    counts = floor.(Int, shares)
+    order = sortperm(shares .- counts; rev=true)
+    for i in 1:(population_size - sum(counts))
+        counts[order[i]] += 1
     end
 
     return counts

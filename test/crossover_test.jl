@@ -35,4 +35,8 @@ using Neat
     if conn !== nothing
         @test conn.weight == 1.0 || conn.weight == 2.0
     end
+
+    # The child is a new genome, never one of the parents (it gets mutated in place later)
+    @test child !== p1 && child !== p2
+    @test child.connections !== p1.connections
 end

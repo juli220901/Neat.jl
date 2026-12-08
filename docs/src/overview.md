@@ -1,53 +1,36 @@
-# Neat
-NEAT (NeuroEvolution of Augmenting Topologies) is an evolutionary algorithm that simultaneously evolves both the topology and the weights of neural networks. Unlike traditional neural network training, which only adjusts weights, NEAT starts with simple networks without hidden nodes and gradually complexifies the network by adding nodes and connections through mutation. NEAT selects and breeds networks based on their fitness on the task, evolving increasingly complex and better-performing solutions over generations.
+# Overview
 
-# Neat.jl
+NEAT (NeuroEvolution of Augmenting Topologies, [Stanley & Miikkulainen, 2002](https://nn.cs.utexas.edu/downloads/papers/stanley.ec02.pdf)) is an evolutionary algorithm that evolves both the **structure** and the **weights** of neural networks. Every network starts minimal, with inputs wired directly to outputs and no hidden nodes. Mutations add connections and nodes over the generations, so complexity only grows where it pays off.
 
-A minimal starting point for a NEAT implementation in Julia.
+## Building blocks
 
-## Overview
+| Module | Main functions | What it does |
+|---|---|---|
+| `Types` | `Node`, `Connection`, `Genome` | A genome is a dictionary of nodes (`:input`, `:hidden`, `:output`) and of directed, weighted connections. Every connection carries an *innovation number*. |
+| `CreateGenome` | `create_genome(n_in, n_out)` | A minimal genome: every input connected to every output, random weights, no hidden nodes. |
+| `Population` | `initialize_population(n, n_in, n_out)` | `n` such genomes. |
+| `ForwardPass` | `forward_pass(genome, x)` | Evaluates the network in topological order with sigmoid activations and returns the activation of every node. |
+| `Fitness` | `evaluate_fitness(genome; ds_name)` | Negative sum of squared errors on `XOR_DATA` or `PARITY3_DATA` (0 is perfect). |
+| `Innovation` | `get_innovation_number`, `get_split_node_id` | Global bookkeeping. The same structural change gets the same number in every genome, so genes can be lined up between genomes. |
+| `Mutation` | `mutate(genome)` | Perturbs or replaces weights, adds connections (never creating cycles) and splits connections into new hidden nodes. |
+| `Crossover` | `crossover(p1, p2)` | Matching genes come from either parent at random; disjoint and excess genes come from the fitter parent. |
+| `Speciation` | `assign_species!`, `adjust_fitness!`, `compute_offspring_counts` | Groups similar genomes into species, applies fitness sharing and splits the next generation between species. |
+| `NeatTrain` | `train(; kwargs...)` | The full evolutionary loop. |
+| `Visualize` | `plot_fitness_history`, `visualize_genome` | Fitness curve and a layered drawing of a genome. |
+| `NeatConfig` | `get_config`, `reload_config!`, `write_default_config` | Hyperparameters with defaults tuned for XOR, optionally overridden by a `neat_config.toml`. |
 
-This package defines the building blocks of the NEAT algorithm:
+## One generation
 
-- **Types**
+1. **Evaluate** every genome on the data set.
+2. **Speciate:** a genome joins the first species whose representative is within the compatibility distance
+   ``\delta = c_1 \frac{E}{N} + c_2 \frac{D}{N} + c_3 \bar{W}``
+   (excess genes ``E``, disjoint genes ``D``, mean weight difference of matching genes ``\bar{W}``). Otherwise it founds a new species.
+3. **Share fitness:** fitness is shifted so that the worst genome is at 0, then divided by the size of the genome's species. This protects new structures, which usually perform poorly at first, from being crowded out.
+4. **Allocate offspring** to species in proportion to their shared fitness.
+5. **Reproduce:** the champion of every species with at least 5 members is copied unchanged (elitism). The rest are children of the species' best members, produced by crossover and mutation.
 
-  - `Node` – represents an input, hidden, or output neuron
-  - `Connection` – represents a directed, weighted edge with an innovation number
-  - `Genome` – collection of nodes and connections
+## Design notes
 
-- **CreateGenome**
-
-  - `create_genome(num_inputs, num_outputs)`
-  - Builds a new genome with `num_inputs` input nodes, `num_outputs` output nodes, and two initial random connections from inputs → first output.
- 
-- **Population**
-  - `initialize_population(num_genomes, num_inputs, num_outputs)`
-  - Creates a population of `num_genomes` genomes, each with `num_inputs` input nodes and `num_outputs` output nodes. All genomes start with fully connected input-to-output links but no hidden nodes.
-
-- **ForwardPass**
-
-  - `forward_pass(genome, input_vector)`
-  - Computes the network’s output (sigmoid activation) by summing enabled weighted connections from inputs → output.
- 
-- **Crosover**
-  - `crossover(parent1, parent2)`
-  - Takes two genomes, treats the fitter as the primary parent, and produces a child genome by inheriting genes from both parents according to NEAT’s crossover rules.
- 
-- **Mutation**
-  - `mutate(genome)`
-  - Applies all mutation operators probabilistically, such as `mutate_weights`, `add_connection` and `add_node`.
-
-- **Speciation**
-  - `assign_species!(population, species_list; threshold)`
-  - Clusters genomes into species by comparing to species representatives with a compatibility threshold. In a next step, fitness, offspring counts and elites are re-computed.
-  
-- **Fitness**
-  - `evaluate_fitness(genome)`
-  - Tests the genome on the XOR problem, returning the negative sum of squared errors (higher is better).
-    
-- **Innovation**
-  - `get_innovation_number(in_node, out_node)`
-  - Returns the innovation number for a connection from `in_node` to `out_node`. If this connection is new, it assigns a new unique number. Otherwise, it returns the previously assigned number.
- 
-- **Visualizer**
-  - Provides functions to visualize the evolutionary progress and internal structure of genomes in NEAT. It includes plotting fitness distributions, genome complexity, individual genome architectures, and animating genome evolution over generations.
+- **Hidden node ids are global.** Splitting the connection `a → b` creates the same node id in every genome, as in the original paper. Crossover therefore never mixes up two unrelated hidden nodes that happen to share a local number.
+- **Networks stay feed-forward.** `add_connection!` rejects connections that would close a cycle. If re-enabling genes during crossover would create one, the child falls back to a copy of the fitter parent.
+- **Elitism only for species with at least 5 members.** Copying every species' champion lets a degenerate early network lock in. On XOR this is a network without any enabled connection, which always outputs 0.5 and scores exactly −1.0. With the paper's rule, 20 of 20 test runs solve XOR (see the README for the comparison).

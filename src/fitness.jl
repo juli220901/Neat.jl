@@ -47,11 +47,12 @@ function evaluate_fitness(genome::Genome; ds_name::String=get_config()["data"]["
 
     ds = getfield(Fitness, Symbol(ds_name))
 
+    # The data sets have a single target, which belongs to the output node with the lowest id.
+    output_node = minimum(n.id for n in values(genome.nodes) if n.nodetype == :output)
+
     for (x, target) in ds
         acts = forward_pass(genome, x)
-        output_nodes = [n.id for n in values(genome.nodes) if n.nodetype == :output]
-        output_value = acts[output_nodes[1]]
-        total_error += (output_value - target)^2
+        total_error += (acts[output_node] - target)^2
     end
 
     return -total_error

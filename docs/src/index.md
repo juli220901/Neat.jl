@@ -1,29 +1,9 @@
-```@meta
-CurrentModule = Neat
-```
+# Neat.jl
 
-# Neat
+A Julia implementation of **NEAT** (NeuroEvolution of Augmenting Topologies). It evolves the structure and the weights of small neural networks together.
 
-Documentation for [Neat](https://github.com/MusaOzcetin/Neat.jl).
+![The evolved network for XOR](assets/best_genome.png)
 
-```@index
-
-```
-
-```@autodocs
-Modules = [
-  Neat,
-  Neat.NeatConfig,
-  Neat.CreateGenome,
-  Neat.Fitness,
-  Neat.ForwardPass,
-  Neat.Types,
-  Neat.Mutation,
-  Neat.Population,
-  Neat.Crossover,
-  Neat.Speciation,
-  Neat.Innovation,
-  Neat.NeatTrain,
-  Neat.Visualize
-]
-```
+- [Getting Started](getting_started.md): install the package, evolve a network for XOR and plot the result.
+- [Overview](overview.md): the building blocks and how one generation works.
+- [API Reference](api.md): every exported function.

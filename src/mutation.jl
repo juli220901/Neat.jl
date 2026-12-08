@@ -106,6 +106,7 @@ function add_connection!(genome::Genome; max_attempts::Int)
         )
         return nothing
     end
+    return nothing
 end
 
 """
@@ -137,8 +138,8 @@ function add_node!(genome::Genome)
         old_conn.innovation_number,
     )
 
-    # Create new node
-    new_node_id = maximum(keys(genome.nodes)) + 1
+    # Create new node (same split → same id across genomes, see Innovation.get_split_node_id)
+    new_node_id = get_split_node_id(old_conn.in_node, old_conn.out_node, keys(genome.nodes))
 
     genome.nodes[new_node_id] = Node(new_node_id, :hidden)
 
@@ -153,6 +154,7 @@ function add_node!(genome::Genome)
     genome.connections[(new_node_id, old_conn.out_node)] = Connection(
         new_node_id, old_conn.out_node, old_conn.weight, true, new_innov2
     )
+    return nothing
 end
 
 """
